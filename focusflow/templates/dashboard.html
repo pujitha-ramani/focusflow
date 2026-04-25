@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusFlow – Dashboard</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <style>
+    .streak-banner {
+      background: linear-gradient(135deg, rgba(245,158,11,0.15), rgba(239,68,68,0.1));
+      border: 1px solid rgba(245,158,11,0.3);
+      border-radius: var(--radius-lg);
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .streak-flame { font-size: 2.2rem; }
+
+    .streak-text strong {
+      font-family: var(--font-display);
+      font-size: 1.1rem;
+      color: var(--warning);
+    }
+
+    .quick-start {
+      background: linear-gradient(135deg, var(--accent), var(--purple));
+      border-radius: var(--radius-xl);
+      padding: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .quick-start::before {
+      content: '🎯';
+      position: absolute;
+      font-size: 8rem;
+      opacity: 0.08;
+      right: -20px;
+      top: -20px;
+    }
+
+    .quick-start-text h2 { color: #fff; font-size: 1.6rem; }
+    .quick-start-text p  { color: rgba(255,255,255,0.7); margin-top: 6px; }
+
+    .session-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .session-item:last-child { border-bottom: none; }
+
+    .session-date {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .focus-ring {
+      width: 48px; height: 48px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-family: var(--font-display);
+      font-size: 0.85rem;
+      flex-shrink: 0;
+    }
+
+    .focus-ring.excellent { background: rgba(16,185,129,.15); color: var(--success); border: 2px solid var(--success); }
+    .focus-ring.good      { background: rgba(59,130,246,.15); color: var(--accent);  border: 2px solid var(--accent); }
+    .focus-ring.average   { background: rgba(245,158,11,.15); color: var(--warning); border: 2px solid var(--warning); }
+    .focus-ring.poor      { background: rgba(239,68,68,.15);  color: var(--danger);  border: 2px solid var(--danger); }
+
+    .welcome-name { color: var(--accent); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state .empty-icon { font-size: 3rem; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">
+        🎯 <span>Focus</span>Flow
+      </div>
+
+      <a class="nav-link active" href="/dashboard">
+        <span class="nav-icon">🏠</span> <span data-i18n="dashboard">Dashboard</span>
+      </a>
+      <a class="nav-link" href="/study">
+        <span class="nav-icon">⏱️</span> <span>Study Session</span>
+      </a>
+      <a class="nav-link" href="/analytics">
+        <span class="nav-icon">📊</span> <span data-i18n="analytics">Analytics</span>
+      </a>
+
+      <div class="sidebar-bottom">
+        <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;">
+          <span style="font-size:1.4rem;">👤</span>
+          <div>
+            <div id="sidebarUsername" style="font-weight:600;font-size:0.9rem;">—</div>
+            <div id="sidebarStreak" style="font-size:0.75rem;color:var(--warning);">🔥 — day streak</div>
+          </div>
+        </div>
+
+        <select class="form-input" style="font-size:0.82rem;" onchange="changeLang(this.value)" id="langSel">
+          <option value="en">🇬🇧 English</option>
+          <option value="te">🇮🇳 తెలుగు</option>
+        </select>
+
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">
+          <span id="themeIcon">☀️</span> Toggle Theme
+        </button>
+
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">
+          🚪 Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+      <div class="page-header fade-in">
+        <div>
+          <h1 class="page-title">Good <span id="timeOfDay">morning</span>, <span class="welcome-name" id="welcomeName">—</span> 👋</h1>
+          <p class="page-subtitle" id="todayDate">—</p>
+        </div>
+        <a href="/study" class="btn btn-primary">
+          ⚡ Start Studying
+        </a>
+      </div>
+
+      <!-- Streak Banner -->
+      <div class="streak-banner fade-in delay-1" id="streakBanner">
+        <div class="streak-flame">🔥</div>
+        <div class="streak-text">
+          <strong id="streakCount">0</strong><span> day streak!</span>
+          <p style="font-size:0.82rem;color:var(--text-muted);margin-top:2px;">Keep studying every day to maintain it.</p>
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="stat-grid fade-in delay-2">
+        <div class="stat-card blue">
+          <span class="stat-icon">⏱️</span>
+          <div class="stat-value" id="statTotalTime">0m</div>
+          <div class="stat-label" data-i18n="totalTime">Total Study Time</div>
+        </div>
+        <div class="stat-card green">
+          <span class="stat-icon">📚</span>
+          <div class="stat-value" id="statSessions">0</div>
+          <div class="stat-label" data-i18n="sessions">Sessions</div>
+        </div>
+        <div class="stat-card yellow">
+          <span class="stat-icon">🎯</span>
+          <div class="stat-value" id="statAvgFocus">0%</div>
+          <div class="stat-label" data-i18n="avgFocus">Avg Focus</div>
+        </div>
+        <div class="stat-card purple">
+          <span class="stat-icon">🔥</span>
+          <div class="stat-value" id="statStreak">0</div>
+          <div class="stat-label" data-i18n="streak">Day Streak</div>
+        </div>
+      </div>
+
+      <!-- Quick Start + Recent Sessions -->
+      <div class="grid-2">
+        <div class="fade-in delay-3">
+          <div class="quick-start">
+            <div class="quick-start-text">
+              <h2>Ready to focus?</h2>
+              <p>Start a session and track your progress in real time.</p>
+            </div>
+            <a href="/study" class="btn" style="background:#fff;color:#1d3561;font-weight:700;flex-shrink:0;">
+              ▶ Start Now
+            </a>
+          </div>
+
+          <div class="card">
+            <div class="flex-between mb-4">
+              <h3>Today's Goal</h3>
+              <span class="badge badge-blue" id="todayGoalBadge">0 / 120 min</span>
+            </div>
+            <div class="progress-bar-wrap">
+              <div class="progress-bar-fill" id="goalProgress" style="width:0%"></div>
+            </div>
+            <p style="font-size:0.8rem;color:var(--text-muted);margin-top:10px;" id="goalMsg">Study for 2 hours today to hit your goal!</p>
+          </div>
+        </div>
+
+        <div class="card fade-in delay-4">
+          <div class="flex-between mb-4">
+            <h3>Recent Sessions</h3>
+            <a href="/analytics" style="font-size:0.82rem;color:var(--accent);">View all →</a>
+          </div>
+          <div id="recentSessions">
+            <div class="empty-state">
+              <div class="empty-icon">📖</div>
+              <p>No sessions yet. Start studying!</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Nav -->
+  <nav class="mobile-nav">
+    <div class="mobile-nav-inner">
+      <a class="mobile-nav-link active" href="/dashboard"><span class="nav-icon">🏠</span>Home</a>
+      <a class="mobile-nav-link" href="/study"><span class="nav-icon">⏱️</span>Study</a>
+      <a class="mobile-nav-link" href="/analytics"><span class="nav-icon">📊</span>Stats</a>
+    </div>
+  </nav>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    async function init() {
+      const user = await requireAuth();
+      if (!user) return;
+
+      // Language
+      document.getElementById('langSel').value = user.language || 'en';
+      setLanguage(user.language || 'en');
+
+      document.getElementById('welcomeName').textContent   = user.username;
+      document.getElementById('sidebarUsername').textContent = user.username;
+
+      // Time of day
+      const h = new Date().getHours();
+      const greet = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+      document.getElementById('timeOfDay').textContent = greet;
+
+      // Date
+      document.getElementById('todayDate').textContent = new Date().toLocaleDateString('en-US', {
+        weekday:'long', year:'numeric', month:'long', day:'numeric'
+      });
+
+      loadData(user);
+    }
+
+    async function loadData(user) {
+      try {
+        const [sessions, analytics] = await Promise.all([
+          api('GET', '/api/sessions?limit=5'),
+          api('GET', '/api/analytics')
+        ]);
+
+        // Stats
+        const totalMin = Math.round(analytics.total_time / 60);
+        document.getElementById('statTotalTime').textContent = totalMin >= 60
+          ? `${Math.floor(totalMin/60)}h${totalMin%60}m` : `${totalMin}m`;
+        document.getElementById('statSessions').textContent = analytics.total_sessions;
+        document.getElementById('statAvgFocus').textContent = analytics.avg_focus + '%';
+        document.getElementById('statStreak').textContent   = analytics.streak;
+        document.getElementById('streakCount').textContent  = analytics.streak;
+        document.getElementById('sidebarStreak').textContent = `🔥 ${analytics.streak} day streak`;
+
+        // Today goal (120 min = 7200s)
+        const todayData = analytics.daily.find(d => d.date === new Date().toISOString().split('T')[0]);
+        const todayMin  = todayData ? Math.round(todayData.total_study / 60) : 0;
+        const pct = Math.min(Math.round((todayMin / 120) * 100), 100);
+        document.getElementById('todayGoalBadge').textContent  = `${todayMin} / 120 min`;
+        document.getElementById('goalProgress').style.width    = pct + '%';
+        document.getElementById('goalMsg').textContent = pct >= 100
+          ? '🎉 Daily goal achieved! Amazing work!'
+          : `${120 - todayMin} more minutes to hit your daily goal.`;
+
+        // Recent sessions
+        const container = document.getElementById('recentSessions');
+        if (sessions.length === 0) return;
+        container.innerHTML = sessions.map(s => {
+          const score = s.focus_score;
+          const cls   = score >= 85 ? 'excellent' : score >= 70 ? 'good' : score >= 50 ? 'average' : 'poor';
+          return `
+            <div class="session-item">
+              <div>
+                <div style="font-weight:600;font-size:0.9rem;">${formatTime(s.study_time)}</div>
+                <div class="session-date">${s.date} · ${s.distractions} distractions</div>
+              </div>
+              <div class="focus-ring ${cls}">${score}%</div>
+            </div>`;
+        }).join('');
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function changeLang(lang) {
+      setLanguage(lang);
+      api('POST', '/api/settings', { language: lang }).catch(() => {});
+    }
+
+    async function doLogout() {
+      await api('POST', '/api/logout');
+      window.location.href = '/';
+    }
+
+    init();
+  </script>
+</body>
+</html>

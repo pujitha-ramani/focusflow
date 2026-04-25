@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusFlow – Study Session</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <style>
+    .study-layout {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 40px 20px 100px;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+
+    .timer-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 48px 40px;
+      text-align: center;
+      width: 100%;
+      max-width: 480px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .timer-card.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 60px var(--accent-glow);
+      animation: glow-pulse 3s ease-in-out infinite;
+    }
+
+    .timer-ring {
+      position: relative;
+      width: 200px;
+      height: 200px;
+      margin: 0 auto 28px;
+    }
+
+    .timer-ring svg {
+      transform: rotate(-90deg);
+      width: 200px;
+      height: 200px;
+    }
+
+    .timer-ring circle.bg {
+      fill: none;
+      stroke: var(--border);
+      stroke-width: 8;
+    }
+
+    .timer-ring circle.fg {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 8;
+      stroke-linecap: round;
+      stroke-dasharray: 565;
+      stroke-dashoffset: 565;
+      transition: stroke-dashoffset 1s ease;
+      filter: drop-shadow(0 0 8px var(--accent));
+    }
+
+    .timer-display {
+      position: absolute;
+      top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      font-family: var(--font-display);
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: var(--text-primary);
+    }
+
+    .timer-status {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      margin-top: 4px;
+    }
+
+    .session-controls {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin-top: 28px;
+    }
+
+    .distraction-panel {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      margin-top: 28px;
+    }
+
+    .mini-stat {
+      background: var(--bg-input);
+      border-radius: var(--radius-md);
+      padding: 16px 20px;
+      text-align: center;
+      flex: 1;
+    }
+
+    .mini-stat .val {
+      font-family: var(--font-display);
+      font-size: 1.6rem;
+      font-weight: 800;
+    }
+
+    .mini-stat .lbl {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .pulse-dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      background: var(--success);
+      border-radius: 50%;
+      margin-right: 7px;
+      position: relative;
+    }
+
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: -4px;
+      background: var(--success);
+      border-radius: 50%;
+      opacity: 0.4;
+      animation: pulse-ring 1.5s ease-out infinite;
+    }
+
+    /* Summary Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 40px;
+      width: 100%;
+      max-width: 460px;
+      text-align: center;
+      box-shadow: var(--shadow-card), 0 0 100px rgba(59,130,246,0.2);
+      animation: fadeIn 0.35s ease;
+    }
+
+    .score-big {
+      font-family: var(--font-display);
+      font-size: 5rem;
+      font-weight: 800;
+      line-height: 1;
+      margin: 16px 0;
+    }
+
+    .summary-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 24px 0;
+    }
+
+    .summary-stat {
+      background: var(--bg-input);
+      border-radius: var(--radius-md);
+      padding: 16px;
+    }
+
+    .summary-stat .s-val {
+      font-family: var(--font-display);
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .summary-stat .s-lbl {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .motivational {
+      background: rgba(59,130,246,0.08);
+      border: 1px solid rgba(59,130,246,0.2);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin-bottom: 20px;
+    }
+
+    .tips-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 28px;
+      width: 100%;
+      max-width: 340px;
+    }
+
+    .tip-item {
+      display: flex;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+    }
+
+    .tip-item:last-child { border-bottom: none; }
+    .tip-item .tip-icon  { font-size: 1.2rem; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <div style="background:var(--bg-secondary);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;">
+    <a href="/dashboard" style="display:flex;align-items:center;gap:10px;color:var(--text-primary);font-family:var(--font-display);font-weight:700;font-size:1.1rem;">
+      ← 🎯 FocusFlow
+    </a>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span id="sessionStatus" style="font-size:0.82rem;color:var(--text-muted);">No active session</span>
+      <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">
+        <span id="themeIcon">☀️</span>
+      </button>
+    </div>
+  </div>
+
+  <div class="study-layout">
+    <!-- Timer Card -->
+    <div class="timer-card fade-in" id="timerCard">
+      <h2 style="margin-bottom:6px;" data-i18n="startSession">Start Session</h2>
+      <p style="font-size:0.85rem;color:var(--text-muted);margin-bottom:28px;">Focus on your study. We'll track everything.</p>
+
+      <div class="timer-ring">
+        <svg viewBox="0 0 200 200">
+          <circle class="bg" cx="100" cy="100" r="90" />
+          <circle class="fg" cx="100" cy="100" r="90" id="timerArc" />
+        </svg>
+        <div class="timer-display" id="timerDisplay">00:00:00</div>
+      </div>
+
+      <div class="timer-status" id="timerStatusText">Ready to start</div>
+
+      <div class="distraction-panel">
+        <div class="mini-stat">
+          <div class="val" id="distractionCount">0</div>
+          <div class="lbl" data-i18n="distractions">Distractions</div>
+        </div>
+        <div class="mini-stat">
+          <div class="val" id="liveFocus">—</div>
+          <div class="lbl" data-i18n="focusScore">Focus Score</div>
+        </div>
+        <div class="mini-stat">
+          <div class="val" id="focusedTime">00:00</div>
+          <div class="lbl">Focused Time</div>
+        </div>
+      </div>
+
+      <div class="session-controls">
+        <button class="btn btn-success btn-lg" id="startBtn" onclick="startSession()">
+          ▶ Start Session
+        </button>
+        <button class="btn btn-danger btn-lg hidden" id="endBtn" onclick="endSession()">
+          ⏹ End Session
+        </button>
+      </div>
+
+      <div id="activeIndicator" class="hidden" style="margin-top:18px;font-size:0.82rem;color:var(--success);">
+        <span class="pulse-dot"></span> Session active – stay focused!
+      </div>
+    </div>
+
+    <!-- Tips Sidebar -->
+    <div class="tips-card fade-in delay-2">
+      <h3 style="margin-bottom:16px;">💡 Focus Tips</h3>
+      <div class="tip-item">
+        <span class="tip-icon">📵</span>
+        <span>Put your phone on silent and face-down while studying.</span>
+      </div>
+      <div class="tip-item">
+        <span class="tip-icon">🍅</span>
+        <span>Try the Pomodoro method: 25 min study, 5 min break.</span>
+      </div>
+      <div class="tip-item">
+        <span class="tip-icon">🎧</span>
+        <span>Lo-fi or white noise can improve concentration.</span>
+      </div>
+      <div class="tip-item">
+        <span class="tip-icon">💧</span>
+        <span>Stay hydrated! Dehydration reduces focus by up to 20%.</span>
+      </div>
+      <div class="tip-item">
+        <span class="tip-icon">🚶</span>
+        <span>Take a short walk during breaks to refresh your brain.</span>
+      </div>
+      <div class="tip-item">
+        <span class="tip-icon">🌙</span>
+        <span>Consistent sleep schedules dramatically improve retention.</span>
+      </div>
+
+      <div style="margin-top:24px;padding-top:20px;border-top:1px solid var(--border);">
+        <h3 style="margin-bottom:12px;">📈 Session History</h3>
+        <div id="sessionHistory" style="font-size:0.82rem;color:var(--text-muted);">Loading…</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Summary Modal -->
+  <div class="modal-overlay hidden" id="summaryModal">
+    <div class="modal">
+      <div style="font-size:3rem;">🎯</div>
+      <h2 style="margin-top:12px;">Session Complete!</h2>
+
+      <div class="score-big" id="summaryScore" style="color:var(--accent);">—</div>
+      <div style="font-size:0.85rem;color:var(--text-muted);">Focus Score</div>
+
+      <div class="summary-stats">
+        <div class="summary-stat">
+          <div class="s-val" id="summaryTime">—</div>
+          <div class="s-lbl" data-i18n="studyTime">Study Time</div>
+        </div>
+        <div class="summary-stat">
+          <div class="s-val" id="summaryDistractions">—</div>
+          <div class="s-lbl" data-i18n="distractions">Distractions</div>
+        </div>
+      </div>
+
+      <div class="motivational" id="motivationalMsg">Great work!</div>
+
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button class="btn btn-primary" onclick="closeModal()">✓ Done</button>
+        <a href="/analytics" class="btn btn-ghost">📊 View Analytics</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    // ── State ──────────────────────────────────────────────────────────────────
+    let sessionId      = null;
+    let sessionActive  = false;
+    let startTime      = null;
+    let totalDistracted = 0;   // seconds
+    let distractStart  = null; // when distraction began
+    let distractions   = 0;
+    let rafId          = null;
+
+    // ── Init ───────────────────────────────────────────────────────────────────
+    async function init() {
+      await requireAuth();
+      loadRecentHistory();
+
+      // Restore language
+      const user = await api('GET', '/api/me').catch(() => null);
+      if (user) setLanguage(user.language || 'en');
+    }
+
+    async function loadRecentHistory() {
+      try {
+        const sessions = await api('GET', '/api/sessions?limit=5');
+        const el = document.getElementById('sessionHistory');
+        if (!sessions.length) { el.textContent = 'No sessions yet.'; return; }
+        el.innerHTML = sessions.map(s =>
+          `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);">
+            <span>${s.date}</span>
+            <span style="color:var(--accent);">${s.focus_score}%</span>
+          </div>`
+        ).join('');
+      } catch (e) {}
+    }
+
+    // ── Timer Loop (Date.now based) ────────────────────────────────────────────
+    function tick() {
+      if (!sessionActive) return;
+      const elapsed   = Math.floor((Date.now() - startTime) / 1000);
+      const distracted = totalDistracted + (distractStart ? Math.floor((Date.now() - distractStart) / 1000) : 0);
+      const focused   = Math.max(0, elapsed - distracted);
+      const score     = elapsed > 0 ? Math.round((focused / elapsed) * 100) : 100;
+
+      // Update UI
+      document.getElementById('timerDisplay').textContent  = formatTimePad(elapsed);
+      document.getElementById('distractionCount').textContent = distractions;
+      document.getElementById('liveFocus').textContent    = score + '%';
+      document.getElementById('focusedTime').textContent  = formatTimePad(focused);
+
+      // Arc animation (60-min cycle)
+      const pct     = (elapsed % 3600) / 3600;
+      const circum  = 565;
+      document.getElementById('timerArc').style.strokeDashoffset = circum - (circum * pct);
+
+      // Color arc by score
+      const arc = document.getElementById('timerArc');
+      if      (score >= 85) arc.style.stroke = 'var(--success)';
+      else if (score >= 70) arc.style.stroke = 'var(--accent)';
+      else if (score >= 50) arc.style.stroke = 'var(--warning)';
+      else                  arc.style.stroke = 'var(--danger)';
+
+      rafId = requestAnimationFrame(tick);
+    }
+
+    // ── Visibility (Distraction) ───────────────────────────────────────────────
+    document.addEventListener('visibilitychange', async () => {
+      if (!sessionActive) return;
+
+      if (document.hidden) {
+        distractStart = Date.now();
+        distractions++;
+
+        // Notify
+        playDistractSound();
+        showToast(t('stayFocused'), 'error');
+
+        // Try browser notification
+        if (Notification.permission === 'granted') {
+          new Notification('FocusFlow', { body: t('stayFocused'), icon: '/static/css/icon.png' });
+        }
+
+        // Inform backend
+        if (sessionId) {
+          api('POST', '/api/distraction', { session_id: sessionId }).catch(() => {});
+        }
+
+      } else {
+        // Returned – accumulate distracted time
+        if (distractStart) {
+          totalDistracted += Math.floor((Date.now() - distractStart) / 1000);
+          distractStart = null;
+        }
+      }
+    });
+
+    // ── Controls ───────────────────────────────────────────────────────────────
+    async function startSession() {
+      const btn = document.getElementById('startBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div>';
+
+      try {
+        const data = await api('POST', '/api/start-session');
+        sessionId     = data.session_id;
+        startTime     = Date.now();
+        totalDistracted = 0;
+        distractStart  = null;
+        distractions   = 0;
+        sessionActive  = true;
+
+        document.getElementById('startBtn').classList.add('hidden');
+        document.getElementById('endBtn').classList.remove('hidden');
+        document.getElementById('activeIndicator').classList.remove('hidden');
+        document.getElementById('timerCard').classList.add('active');
+        document.getElementById('sessionStatus').textContent = '🟢 Session active';
+        document.getElementById('timerStatusText').textContent = 'Session in progress…';
+
+        // Request notification permission
+        if (Notification.permission === 'default') Notification.requestPermission();
+
+        // Start loop
+        rafId = requestAnimationFrame(tick);
+
+      } catch (e) {
+        showToast('Failed to start: ' + e.message, 'error');
+        btn.disabled = false;
+        btn.innerHTML = '▶ Start Session';
+      }
+    }
+
+    async function endSession() {
+      if (!sessionActive) return;
+
+      const btn = document.getElementById('endBtn');
+      btn.disabled = true;
+      sessionActive = false;
+      cancelAnimationFrame(rafId);
+
+      if (distractStart) {
+        totalDistracted += Math.floor((Date.now() - distractStart) / 1000);
+        distractStart = null;
+      }
+
+      const elapsed   = Math.floor((Date.now() - startTime) / 1000);
+      const focused   = Math.max(0, elapsed - totalDistracted);
+      const score     = elapsed > 0 ? Math.round((focused / elapsed) * 100) : 100;
+
+      try {
+        await api('POST', '/api/end-session', {
+          session_id:  sessionId,
+          study_time:  elapsed,
+          distractions: distractions,
+          focus_score: score
+        });
+        showSummary(elapsed, distractions, score);
+      } catch (e) {
+        showToast('Failed to save: ' + e.message, 'error');
+        btn.disabled = false;
+      }
+
+      // Reset UI
+      document.getElementById('startBtn').classList.remove('hidden');
+      document.getElementById('endBtn').classList.add('hidden');
+      document.getElementById('activeIndicator').classList.add('hidden');
+      document.getElementById('timerCard').classList.remove('active');
+      document.getElementById('timerDisplay').textContent = '00:00:00';
+      document.getElementById('timerArc').style.strokeDashoffset = 565;
+      document.getElementById('liveFocus').textContent = '—';
+      document.getElementById('focusedTime').textContent = '00:00';
+      document.getElementById('distractionCount').textContent = 0;
+      document.getElementById('sessionStatus').textContent = 'No active session';
+      document.getElementById('timerStatusText').textContent = 'Ready to start';
+      document.getElementById('startBtn').disabled = false;
+      document.getElementById('startBtn').innerHTML = '▶ Start Session';
+      sessionId = null;
+    }
+
+    function showSummary(elapsed, distractions, score) {
+      const scoreEl = document.getElementById('summaryScore');
+      scoreEl.textContent = score + '%';
+
+      if      (score >= 85) scoreEl.className = 'score-big score-excellent';
+      else if (score >= 70) scoreEl.className = 'score-big score-good';
+      else if (score >= 50) scoreEl.className = 'score-big score-average';
+      else                  scoreEl.className = 'score-big score-poor';
+
+      document.getElementById('summaryTime').textContent        = formatTime(elapsed);
+      document.getElementById('summaryDistractions').textContent = distractions;
+
+      const msg = score >= 85 ? t('motivational.excellent')
+                : score >= 70 ? t('motivational.good')
+                : score >= 50 ? t('motivational.average')
+                :               t('motivational.poor');
+      document.getElementById('motivationalMsg').textContent = msg;
+
+      document.getElementById('summaryModal').classList.remove('hidden');
+      loadRecentHistory();
+    }
+
+    function closeModal() {
+      document.getElementById('summaryModal').classList.add('hidden');
+    }
+
+    init();
+  </script>
+</body>
+</html>

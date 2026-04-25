@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FocusFlow – Analytics</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎯</text></svg>" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    .chart-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+
+    .chart-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .chart-wrap { position: relative; height: 220px; }
+
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+
+    @media (max-width: 800px) { .chart-grid { grid-template-columns: 1fr; } }
+
+    .score-cell {
+      font-weight: 700;
+      font-family: var(--font-display);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-logo">🎯 <span>Focus</span>Flow</div>
+
+      <a class="nav-link" href="/dashboard"><span class="nav-icon">🏠</span> <span data-i18n="dashboard">Dashboard</span></a>
+      <a class="nav-link" href="/study"><span class="nav-icon">⏱️</span> <span>Study Session</span></a>
+      <a class="nav-link active" href="/analytics"><span class="nav-icon">📊</span> <span data-i18n="analytics">Analytics</span></a>
+
+      <div class="sidebar-bottom">
+        <div style="display:flex;align-items:center;gap:8px;padding:10px 16px;">
+          <span style="font-size:1.4rem;">👤</span>
+          <div>
+            <div id="sidebarUsername" style="font-weight:600;font-size:0.9rem;">—</div>
+            <div id="sidebarStreak" style="font-size:0.75rem;color:var(--warning);">🔥 — day streak</div>
+          </div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="toggleTheme()">
+          <span id="themeIcon">☀️</span> Toggle Theme
+        </button>
+        <button class="btn btn-ghost btn-sm" onclick="doLogout()">🚪 Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="main-content">
+      <div class="page-header fade-in">
+        <div>
+          <h1 class="page-title" data-i18n="analytics">Analytics</h1>
+          <p class="page-subtitle">Your focus journey at a glance</p>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="exportReport()">📥 Export Report</button>
+          <a href="/study" class="btn btn-primary btn-sm">⚡ New Session</a>
+        </div>
+      </div>
+
+      <!-- Summary Stats -->
+      <div class="stat-grid fade-in delay-1">
+        <div class="stat-card blue">
+          <span class="stat-icon">📚</span>
+          <div class="stat-value" id="statSessions">0</div>
+          <div class="stat-label" data-i18n="sessions">Total Sessions</div>
+        </div>
+        <div class="stat-card green">
+          <span class="stat-icon">⏱️</span>
+          <div class="stat-value" id="statTime">0h</div>
+          <div class="stat-label" data-i18n="totalTime">Total Time</div>
+        </div>
+        <div class="stat-card yellow">
+          <span class="stat-icon">🎯</span>
+          <div class="stat-value" id="statFocus">0%</div>
+          <div class="stat-label" data-i18n="avgFocus">Avg Focus</div>
+        </div>
+        <div class="stat-card purple">
+          <span class="stat-icon">🔥</span>
+          <div class="stat-value" id="statStreak">0</div>
+          <div class="stat-label" data-i18n="streak">Day Streak</div>
+        </div>
+      </div>
+
+      <!-- Charts -->
+      <div class="chart-grid fade-in delay-2">
+        <div class="chart-card">
+          <div class="chart-title">
+            📅 Daily Study Time <span class="badge badge-blue">Last 7 days</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="studyChart"></canvas>
+          </div>
+        </div>
+
+        <div class="chart-card">
+          <div class="chart-title">
+            ⚡ Distractions per Day <span class="badge badge-yellow">Last 7 days</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="distractionChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="chart-card fade-in delay-3">
+        <div class="chart-title">
+          📈 Focus Score Trend <span class="badge badge-green">Daily average</span>
+        </div>
+        <div class="chart-wrap" style="height:180px;">
+          <canvas id="focusChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Session History Table -->
+      <div class="card fade-in delay-4">
+        <div class="flex-between mb-4">
+          <h3>Session History</h3>
+          <span class="badge badge-blue" id="sessionCount">0 sessions</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Duration</th>
+                <th>Distractions</th>
+                <th>Focus Score</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="sessionsTable">
+              <tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:32px;">Loading sessions…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Nav -->
+  <nav class="mobile-nav">
+    <div class="mobile-nav-inner">
+      <a class="mobile-nav-link" href="/dashboard"><span class="nav-icon">🏠</span>Home</a>
+      <a class="mobile-nav-link" href="/study"><span class="nav-icon">⏱️</span>Study</a>
+      <a class="mobile-nav-link active" href="/analytics"><span class="nav-icon">📊</span>Stats</a>
+    </div>
+  </nav>
+
+  <script src="/static/js/app.js"></script>
+  <script>
+    let studyChart, distractChart, focusChart;
+
+    function getChartColors() {
+      const theme = localStorage.getItem('ff_theme') || 'dark';
+      return {
+        grid:  theme === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)',
+        text:  theme === 'dark' ? '#8899bb' : '#4a5a80',
+        blue:  '#3b82f6',
+        green: '#10b981',
+        amber: '#f59e0b',
+        purple:'#8b5cf6',
+      };
+    }
+
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+
+    function buildCharts(daily) {
+      // Build 7-day window ending today
+      const days = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        days.push(d.toISOString().split('T')[0]);
+      }
+
+      const dataMap = {};
+      daily.forEach(d => { dataMap[d.date] = d; });
+
+      const labels      = days.map(d => { const dt = new Date(d); return dt.toLocaleDateString('en-US', {month:'short', day:'numeric'}); });
+      const studyMins   = days.map(d => dataMap[d] ? Math.round(dataMap[d].total_study / 60) : 0);
+      const distCounts  = days.map(d => dataMap[d] ? dataMap[d].total_distractions : 0);
+      const focusScores = days.map(d => dataMap[d] ? Math.round(dataMap[d].avg_focus) : null);
+
+      const C = getChartColors();
+      const baseOpts = {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: {} } },
+        scales: {
+          x: { grid: { color: C.grid }, ticks: { color: C.text, font: { size: 11 } } },
+          y: { grid: { color: C.grid }, ticks: { color: C.text, font: { size: 11 } } }
+        }
+      };
+
+      // Study Time Chart
+      if (studyChart) studyChart.destroy();
+      studyChart = new Chart(document.getElementById('studyChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data: studyMins,
+            backgroundColor: days.map((_, i) => i === 6 ? C.blue : 'rgba(59,130,246,0.4)'),
+            borderRadius: 8,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            ...baseOpts.plugins,
+            tooltip: { callbacks: { label: ctx => `${ctx.raw} minutes` } }
+          },
+          scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, beginAtZero: true,
+            ticks: { ...baseOpts.scales.y.ticks, callback: v => v + 'm' } } }
+        }
+      });
+
+      // Distraction Chart
+      if (distractChart) distractChart.destroy();
+      distractChart = new Chart(document.getElementById('distractionChart'), {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [{
+            data: distCounts,
+            backgroundColor: days.map((_, i) => i === 6 ? C.amber : 'rgba(245,158,11,0.4)'),
+            borderRadius: 8,
+            borderSkipped: false,
+          }]
+        },
+        options: {
+          ...baseOpts,
+          scales: { ...baseOpts.scales, y: { ...baseOpts.scales.y, beginAtZero: true,
+            ticks: { ...baseOpts.scales.y.ticks, stepSize: 1 } } }
+        }
+      });
+
+      // Focus Score Trend
+      if (focusChart) focusChart.destroy();
+      focusChart = new Chart(document.getElementById('focusChart'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            data: focusScores,
+            borderColor: C.green,
+            backgroundColor: 'rgba(16,185,129,0.08)',
+            tension: 0.4,
+            fill: true,
+            pointBackgroundColor: C.green,
+            pointRadius: 5,
+            pointHoverRadius: 8,
+            spanGaps: true,
+          }]
+        },
+        options: {
+          ...baseOpts,
+          plugins: {
+            ...baseOpts.plugins,
+            tooltip: { callbacks: { label: ctx => ctx.raw !== null ? `${ctx.raw}%` : 'No data' } }
+          },
+          scales: {
+            x: baseOpts.scales.x,
+            y: { ...baseOpts.scales.y, beginAtZero: false, min: 0, max: 100,
+              ticks: { ...baseOpts.scales.y.ticks, callback: v => v + '%' } }
+          }
+        }
+      });
+    }
+
+    function renderTable(sessions) {
+      const tb = document.getElementById('sessionsTable');
+      document.getElementById('sessionCount').textContent = `${sessions.length} sessions`;
+
+      if (!sessions.length) {
+        tb.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-muted);padding:32px;">No sessions found. <a href="/study">Start one!</a></td></tr>';
+        return;
+      }
+
+      tb.innerHTML = sessions.map(s => {
+        const score = s.focus_score;
+        const cls   = score >= 85 ? 'score-excellent' : score >= 70 ? 'score-good' : score >= 50 ? 'score-average' : 'score-poor';
+        const badge = score >= 85 ? '<span class="badge badge-green">Excellent</span>'
+                    : score >= 70 ? '<span class="badge badge-blue">Good</span>'
+                    : score >= 50 ? '<span class="badge badge-yellow">Average</span>'
+                    : '<span style="color:var(--danger);font-size:0.75rem;font-weight:600;">Needs Work</span>';
+        return `
+          <tr>
+            <td>${s.date}</td>
+            <td>${formatTime(s.study_time)}</td>
+            <td>${s.distractions}</td>
+            <td><span class="score-cell ${cls}">${score}%</span></td>
+            <td>${badge}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    async function init() {
+      const user = await requireAuth();
+      if (!user) return;
+
+      document.getElementById('sidebarUsername').textContent = user.username;
+      setLanguage(user.language || 'en');
+
+      try {
+        const [analytics, sessions] = await Promise.all([
+          api('GET', '/api/analytics'),
+          api('GET', '/api/sessions?limit=50')
+        ]);
+
+        // Stats
+        const mins = Math.floor(analytics.total_time / 60);
+        document.getElementById('statSessions').textContent = analytics.total_sessions;
+        document.getElementById('statTime').textContent = mins >= 60 ? `${Math.floor(mins/60)}h${mins%60}m` : mins + 'm';
+        document.getElementById('statFocus').textContent   = analytics.avg_focus + '%';
+        document.getElementById('statStreak').textContent  = analytics.streak;
+        document.getElementById('sidebarStreak').textContent = `🔥 ${analytics.streak} day streak`;
+
+        buildCharts(analytics.daily);
+        renderTable(sessions);
+      } catch (e) {
+        showToast('Failed to load analytics', 'error');
+      }
+    }
+
+    async function doLogout() {
+      await api('POST', '/api/logout');
+      window.location.href = '/';
+    }
+
+    // Rebuild charts when theme changes (colors need refresh)
+    const origToggle = window.toggleTheme;
+    window.toggleTheme = function() {
+      origToggle();
+      setTimeout(() => {
+        if (studyChart) { studyChart.destroy(); distractChart.destroy(); focusChart.destroy(); init(); }
+      }, 100);
+    };
+
+    init();
+  </script>
+</body>
+</html>
